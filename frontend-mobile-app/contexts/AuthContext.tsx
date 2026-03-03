@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface User {
   id: string;
@@ -40,15 +40,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const checkAuthState = async () => {
     try {
-      const token = await SecureStore.getItemAsync('authToken');
-      const userData = await SecureStore.getItemAsync('userData');
+      const token = await AsyncStorage.getItem('authToken');
+      const userData = await AsyncStorage.getItem('userData');
       
       if (token && userData) {
-        const parsedUser = JSON.parse(userData);
-        setUser(parsedUser);
+        try {
+          const parsedUser = JSON.parse(userData);
+          if (parsedUser && parsedUser.id) {
+            setUser(parsedUser);
+          } else {
+            await AsyncStorage.clear();
+          }
+        } catch (parseError) {
+          await AsyncStorage.clear();
+        }
       }
     } catch (error) {
-      console.error('Error checking auth state:', error);
+      // Silently handle storage errors
     } finally {
       setIsLoading(false);
     }
@@ -74,12 +82,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const data = await response.json();
       
       // Store token and user data
-      await SecureStore.setItemAsync('authToken', data.token);
-      await SecureStore.setItemAsync('userData', JSON.stringify(data.user));
+      await AsyncStorage.setItem('authToken', data.token);
+      await AsyncStorage.setItem('userData', JSON.stringify(data.user));
       
       setUser(data.user);
     } catch (error) {
-      console.error('Login error:', error);
+      // Silently handle login errors
       throw error;
     } finally {
       setIsLoading(false);
@@ -106,12 +114,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const data = await response.json();
       
       // Store token and user data
-      await SecureStore.setItemAsync('authToken', data.token);
-      await SecureStore.setItemAsync('userData', JSON.stringify(data.user));
+      await AsyncStorage.setItem('authToken', data.token);
+      await AsyncStorage.setItem('userData', JSON.stringify(data.user));
       
       setUser(data.user);
     } catch (error) {
-      console.error('Registration error:', error);
+      // Silently handle registration errors
       throw error;
     } finally {
       setIsLoading(false);
@@ -123,12 +131,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setIsLoading(true);
       
       // Clear stored data
-      await SecureStore.deleteItemAsync('authToken');
-      await SecureStore.deleteItemAsync('userData');
+      await AsyncStorage.removeItem('authToken');
+      await AsyncStorage.removeItem('userData');
       
       setUser(null);
     } catch (error) {
-      console.error('Logout error:', error);
+      // Silently handle logout errors
     } finally {
       setIsLoading(false);
     }

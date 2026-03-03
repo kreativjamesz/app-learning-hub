@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { View, ActivityIndicator } from 'react-native';
@@ -11,18 +11,22 @@ interface RouteGuardProps {
 export const RouteGuard: React.FC<RouteGuardProps> = ({ children, requireAuth = false }) => {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const hasRedirected = useRef(false);
 
   useEffect(() => {
+    // Prevent multiple redirects
+    if (hasRedirected.current) return;
+    
     if (!isLoading) {
       if (requireAuth && !user) {
-        // Redirect to landing page if not authenticated
+        hasRedirected.current = true;
         router.replace('/(guest)/landing');
       } else if (!requireAuth && user) {
-        // Redirect to main app if already authenticated
+        hasRedirected.current = true;
         router.replace('/(tabs)');
       }
     }
-  }, [user, isLoading, requireAuth, router]);
+  }, [user, isLoading]); // Only depend on auth state changes
 
   if (isLoading) {
     return (
